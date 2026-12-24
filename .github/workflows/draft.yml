@@ -1,0 +1,89 @@
+name: 1. 매일 초안 만들기
+
+on:
+  schedule:
+    # 매일 한국 시간 06:50 (UTC 21:50). 정각은 GitHub가 붐벼 늦어지기 쉬워 조금 앞당겼습니다.
+    - cron: "50 21 * * *"
+  workflow_dispatch:
+    inputs:
+      reuse_rejected:
+        description: "닫은 PR의 소재도 다시 쓰기"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: draft
+  cancel-in-progress: false
+
+jobs:
+  draft:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+      TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+      TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+          cache: pip
+      - run: pip install -r requirements.txt
+
+      # 실패한 실행을 "Re-run jobs"로 다시 돌리면 끝난 단계는 건너뛰고 이어서 합니다.
+      - uses: actions/cache/restore@v6
+        with:
+          path: work
+          key: work-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: work-${{ github.run_id }}-
+
+      - name: 초안 만들기
+        id: draft
+        run: python -m src.cli draft ${REUSE:+--reuse-rejected}
+        env:
+          REUSE: ${{ inputs.reuse_rejected && '1' || '' }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          SOURCE_REPO_TOKEN: ${{ secrets.SOURCE_REPO_TOKEN }}
+          GITHUB_TOKEN: ${{ github.token }}
+
+      - name: 초안 PR 열기
+        id: pr
+        if: steps.draft.outputs.status == 'created'
+        run: bash scripts/open_pr.sh
+        env:
+          POST: ${{ steps.draft.outputs.post }}
+          BRANCH: ${{ steps.draft.outputs.branch }}
+          TITLE: ${{ steps.draft.outputs.title }}
+          BASE: ${{ github.event.repository.default_branch }}
+          GH_TOKEN: ${{ github.token }}
+
+      - name: 초안 알림
+        if: steps.draft.outputs.status == 'created'
+        run: python -m src.cli notify "새 초안이 나왔어요. 읽고 머지하면 승인이에요. 「$TITLE」" --url "$URL"
+        env:
+          TITLE: ${{ steps.draft.outputs.title }}
+          URL: ${{ steps.pr.outputs.url }}
+
+      - name: 건너뛴 이유 남기기
+        if: steps.draft.outputs.status == 'skipped'
+        run: echo "$REASON" >> "$GITHUB_STEP_SUMMARY"
+        env:
+          REASON: ${{ steps.draft.outputs.reason }}
+
+      - name: 실패 알림
+        if: failure()
+        run: python -m src.cli notify "초안 만들기가 실패했어요. 아래에서 이유를 보고 다시 실행해 주세요." --url "$RUN_URL"
+
+      # 실패했을 때만 남깁니다. 성공한 실행을 다시 돌리면 처음부터 새로 봅니다.
+      - uses: actions/cache/save@v6
+        if: failure() && hashFiles('work/*.json') != ''
+        with:
+          path: work
+          key: work-${{ github.run_id }}-${{ github.run_attempt }}

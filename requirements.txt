@@ -1,0 +1,4 @@
+anthropic>=2.25,<3
+markdown-it-py>=4.4,<5
+PyYAML>=6.0,<7
+Pillow>=13.0,<14

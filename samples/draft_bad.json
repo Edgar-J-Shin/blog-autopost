@@ -1,0 +1,7 @@
+{
+  "title": "뉴스 요약 봇의 중복 저장, URL 해시로 막은 방법",
+  "slug": "News Bot Dedupe!",
+  "tags": ["#Firestore", "Claude API"],
+  "summary": "짧은 초안입니다.",
+  "body_markdown": "## 하나\n\n너무 짧은 글입니다. [소재에 없는 링크](https://unknown.example.org/post)도 있습니다."
+}

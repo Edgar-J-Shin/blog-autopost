@@ -1,0 +1,86 @@
+name: 2. 붙여넣기 묶음 만들기
+
+on:
+  pull_request:
+    types: [closed]
+  workflow_dispatch:
+    inputs:
+      post:
+        description: "다시 만들 글의 폴더 이름 (예: 2026-12-28-news-bot)"
+        required: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: package
+  cancel-in-progress: false
+
+jobs:
+  package:
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.pull_request.merged == true &&
+       startsWith(github.event.pull_request.head.ref, 'draft/') &&
+       github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      BRANCH: ${{ github.event.pull_request.head.ref }}
+      INPUT_POST: ${{ inputs.post }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+      TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+      TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+          cache: pip
+      - run: pip install -r requirements.txt
+
+      - name: 묶음 만들기
+        id: package
+        run: |
+          post="${INPUT_POST:-${BRANCH#draft/}}"
+          echo "post=$post" >> "$GITHUB_OUTPUT"
+          python -m src.cli package "$post"
+
+      - name: 묶음 올리기
+        id: upload
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ steps.package.outputs.post }}
+          path: ${{ steps.package.outputs.folder }}
+          retention-days: 30
+
+      - name: 상태를 approved로 바꾸기
+        continue-on-error: true      # 브랜치 보호로 막혀도 묶음과 알림은 그대로 나갑니다
+        run: |
+          python -m src.cli approve "$POST"
+          if ! git diff --quiet; then
+            git config user.name "blog-autopost[bot]"
+            git config user.email "blog-autopost@users.noreply.github.com"
+            git commit -am "승인: $POST"
+            git pull --rebase
+            git push
+          fi
+        env:
+          POST: ${{ steps.package.outputs.post }}
+
+      - name: 완료 알림
+        run: |
+          note=""
+          if [ "$WARNINGS" != "0" ]; then note=" 확인할 것이 ${WARNINGS}개 있어요."; fi
+          python -m src.cli notify "붙여넣기 묶음이 준비됐어요. 「$TITLE」 추천 예약: ${SCHEDULE}.${note} PC에서 내려받아 paste.html을 여세요." --url "$URL"
+        env:
+          TITLE: ${{ steps.package.outputs.title }}
+          SCHEDULE: ${{ steps.package.outputs.schedule }}
+          WARNINGS: ${{ steps.package.outputs.warnings }}
+          URL: ${{ steps.upload.outputs.artifact-url }}
+
+      - name: 실패 알림
+        if: failure()
+        run: python -m src.cli notify "붙여넣기 묶음 만들기가 실패했어요. 아래에서 이유를 보고 다시 실행해 주세요." --url "$RUN_URL"

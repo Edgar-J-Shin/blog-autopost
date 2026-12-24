@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>붙여넣기: {{TITLE}}</title>
+<style>
+  body { margin: 0 auto; max-width: 760px; padding: 24px 16px 80px; color: #222; background: #fff;
+         font: 16px/1.7 "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif; }
+  h1 { font-size: 22px; line-height: 1.4; margin: 0 0 4px; }
+  h2 { font-size: 17px; margin: 0 0 8px; }
+  section { border-top: 1px solid #ddd; padding: 20px 0; }
+  button { font: inherit; font-weight: 600; padding: 8px 18px; border: 1px solid #027a3e; border-radius: 6px;
+           color: #fff; background: #027a3e; cursor: pointer; }
+  button:focus-visible, a:focus-visible { outline: 3px solid #8ac7a6; outline-offset: 2px; }
+  .value { background: #f6f6f6; padding: 8px 12px; border-radius: 6px; margin: 0 0 10px; overflow-wrap: anywhere; }
+  .warn { background: #fff6e0; border: 1px solid #e5b94a; border-radius: 6px; padding: 16px; margin: 16px 0; }
+  .warn ul { margin: 0; padding-left: 20px; }
+  .status { margin-left: 10px; color: #027a3e; }
+  .status.bad { color: #b3261e; }
+  .photos { display: flex; flex-wrap: wrap; gap: 12px; }
+  .photos figure { margin: 0; width: 220px; font-size: 14px; }
+  .photos img { width: 100%; border: 1px solid #ddd; }
+  .missing { background: #fbe9e7; color: #b3261e; padding: 30px 0; text-align: center; }
+  #preview { border: 1px solid #ddd; border-radius: 6px; padding: 16px; margin-top: 14px; overflow-x: auto; }
+  #preview p { margin: 0; }
+  #preview table { border-collapse: collapse; }
+</style>
+</head>
+<body>
+<h1>{{TITLE}}</h1>
+<p>추천 예약 시각: <b>{{WHEN}}</b></p>
+{{ISSUES}}
+<section>
+  <h2>1. 글쓰기 열기</h2>
+  <p>PC 브라우저에서 <a href="{{BLOG_URL}}" target="_blank" rel="noopener">내 블로그</a>에 로그인하고 글쓰기를 누르세요.</p>
+</section>
+<section>
+  <h2>2. 제목</h2>
+  <p class="value">{{TITLE}}</p>
+  <button type="button" data-copy="title">제목 복사</button><span class="status" role="status"></span>
+</section>
+<section>
+  <h2>3. 본문</h2>
+  <button type="button" data-copy="body">본문 복사</button><span class="status" role="status"></span>
+  <div id="preview">
+{{BODY}}
+  </div>
+</section>
+<section>
+  <h2>4. 사진</h2>
+  {{IMAGES}}
+</section>
+<section>
+  <h2>5. 태그</h2>
+  <p class="value">{{TAGS}}</p>
+  <button type="button" data-copy="tags">태그 복사</button><span class="status" role="status"></span>
+</section>
+<section>
+  <h2>6. 예약 발행</h2>
+  <p>모바일 미리보기로 코드와 표가 넘치지 않는지 보고, 발행에서 예약을 골라 {{WHEN}}으로 맞추세요.</p>
+</section>
+<script>
+const post = {{DATA}};
+
+// 파일로 연 페이지에서 새 클립보드 기능이 막히면 화면의 글을 선택해 복사합니다.
+function copyBySelection(html, text) {
+  let done = false;
+  const onCopy = (event) => {
+    event.preventDefault();
+    if (html) event.clipboardData.setData("text/html", html);
+    event.clipboardData.setData("text/plain", text);
+    done = true;
+  };
+  document.addEventListener("copy", onCopy);
+  try { document.execCommand("copy"); } finally { document.removeEventListener("copy", onCopy); }
+  return done;
+}
+
+async function copy(html, text) {
+  try {
+    if (html) {
+      await navigator.clipboard.write([new ClipboardItem({
+        "text/html": new Blob([html], { type: "text/html" }),
+        "text/plain": new Blob([text], { type: "text/plain" }),
+      })]);
+    } else {
+      await navigator.clipboard.writeText(text);
+    }
+    return true;
+  } catch (error) {
+    return copyBySelection(html, text);
+  }
+}
+
+for (const button of document.querySelectorAll("button[data-copy]")) {
+  button.addEventListener("click", async () => {
+    const kind = button.dataset.copy;
+    const ok = kind === "body" ? await copy(post.html, post.text) : await copy("", post[kind]);
+    const status = button.nextElementSibling;
+    status.classList.toggle("bad", !ok);
+    status.textContent = ok ? "복사했습니다" : "복사하지 못했습니다. 글을 직접 선택해 복사해 주세요";
+  });
+}
+</script>
+</body>
+</html>

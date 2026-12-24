@@ -1,0 +1,14 @@
+{
+  "decision": "write",
+  "reason": "메모에 문제, 원인, 해결이 모두 있어 따라 할 수 있는 글이 됩니다.",
+  "topic": "URL 해시를 Firestore 문서 ID로 써서 중복 저장과 요약 비용 줄이기",
+  "reader": "매일 도는 수집 봇을 만드는 개발자",
+  "source_ids": ["memo:memos/news-bot-dedupe.md", "commit:3f9a1c7e5b2d", "commit:8c2e0b9d7a6f"],
+  "titles": ["뉴스 요약 봇의 중복 저장, URL 해시로 막은 방법", "Firestore 문서 ID를 직접 정하면 좋은 점", "같은 기사를 두 번 요약하지 않는 봇 만들기"],
+  "sections": [
+    {"heading": "같은 기사가 매일 쌓였습니다", "points": ["자동 ID로 저장", "다음 날 같은 기사가 다시 나와 문서가 두 개"]},
+    {"heading": "URL을 문서 ID로 바꾸기", "points": ["sha256 앞 20자"]},
+    {"heading": "요약 비용도 줄었습니다", "points": ["저장 전 문서 확인, 있으면 요약 건너뜀"]},
+    {"heading": "실행 시각은 정각을 피했습니다", "points": ["7시에서 6시 47분으로"]}
+  ]
+}

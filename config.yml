@@ -1,0 +1,51 @@
+# 자주 바꾸는 값은 모두 여기에 있습니다. 비밀값(API 키, 토큰)은 여기에 적지 말고 GitHub Secrets에 넣으세요.
+
+blog:
+  naver_id: "sjh1253"          # 붙여넣기 페이지의 "내 블로그 열기" 링크에만 씁니다
+  publish_time: "09:00"        # 추천 예약 시각 (한국 시간)
+  disclosure: "이 글은 AI의 도움을 받아 초안을 쓰고 직접 검토했습니다."   # 글 끝 한 줄. 빼려면 ""
+
+source:
+  repo: ""                     # 뉴스 봇 저장소 "계정/저장소". 비워 두면 메모만으로 글을 만듭니다
+  branch: ""                   # 비워 두면 기본 브랜치
+  lookback_days: 14            # 며칠 전 커밋까지 볼지. 이미 글로 쓴 커밋은 자동으로 빠집니다
+  max_commits: 30
+  max_files_per_commit: 20
+  ignore_messages:             # 이 정규식에 맞는 커밋은 글감에서 뺍니다
+    - "^Merge "
+    - "^(chore|build)\\(deps"
+  min_chars: 120               # 소재 글자 수가 이보다 적으면 그날은 건너뜁니다
+
+# 가격은 백만 토큰당 달러이고, PR에 적는 예상 비용 계산에만 씁니다.
+models:
+  outline:
+    id: "claude-haiku-5-5"
+    effort: "medium"
+    max_tokens: 16000
+    refusal_fallback: false
+    price_in: 0.10
+    price_out: 0.50
+  draft:
+    id: "claude-sonnet-5-5"    # 같은 가격의 새 모델로 바꾸려면 "claude-sonnet-5-6"
+    effort: "medium"
+    max_tokens: 64000
+    refusal_fallback: true     # 안전 분류기가 글을 거절하면 다른 Claude 모델로 자동 재시도
+    price_in: 2.00
+    price_out: 10.00
+
+lint:
+  min_chars: 1000              # 코드 블록을 뺀 본문 글자 수
+  max_chars: 4000
+  min_sections: 2              # ## 제목 개수
+  duplicate_days: 30
+  duplicate_threshold: 0.5     # 제목이 이만큼(0~1) 비슷하면 중복 경고
+  allowed_link_domains: []     # 소재에 없어도 허용할 사이트. 예: ["developer.android.com"]
+  banned_words:                # 글에 나오면 안 되는 말. 회사·프로젝트 내부 용어를 여기에 추가하세요
+    - "대외비"
+    - "사내 전용"
+    - "수익 보장"
+    - "최저가 보장"
+
+images:
+  max_width: 1200
+  jpeg_quality: 88
