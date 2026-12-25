@@ -1,0 +1,26 @@
+name: smoke
+on: {push: {branches: [mac-app-smoke]}}
+permissions: {contents: read, actions: read}
+jobs:
+  smoke:
+    strategy: {fail-fast: false, matrix: {os: [macos-15-intel, macos-26-intel, macos-15, macos-26]}}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@v7
+        with: {name: BlogPaste, run-id: 51776739158, github-token: '${{ github.token }}'}
+      - run: |
+          set +e
+          shot() { screencapture -x $1.png; sips -s format jpeg -s formatOptions 60 -Z 1400 $1.png --out $1.jpg >/dev/null; echo IMG_$1; base64 -i $1.jpg; echo END_$1; }
+          sw_vers; uname -m; ls -la
+          mkdir plain q; ditto -x -k BlogPaste.zip plain
+          A=plain/BlogPaste.app
+          ls -laR $A; file $A/Contents/MacOS/BlogPaste; otool -L $A/Contents/MacOS/BlogPaste; vtool -show-build $A/Contents/MacOS/BlogPaste
+          codesign -dvvv $A 2>&1; codesign --verify --deep --strict -v $A 2>&1; spctl -a -vv $A 2>&1
+          echo "== plain open"; open $A 2>&1; echo "open=$?"; sleep 12; pgrep -lf BlogPaste || echo NOT_RUNNING; shot A
+          pkill -x BlogPaste; sleep 2
+          ls ~/Library/Logs/DiagnosticReports; for f in ~/Library/Logs/DiagnosticReports/BlogPaste*; do head -c 6000 "$f"; done
+          echo "== quarantined"; xattr -w com.apple.quarantine "0081;00000000;Safari;" BlogPaste.zip
+          open BlogPaste.zip; sleep 6; ls -la; xattr -lr BlogPaste.app | head -5
+          (open BlogPaste.app 2>&1; echo "qopen=$?") & sleep 14; pgrep -lf BlogPaste.app || echo Q_NOT_RUNNING; shot B
+          log show --last 1m --predicate 'process == "syspolicyd" OR process == "CoreServicesUIAgent"' --style compact 2>/dev/null | grep -i -E "blogpaste|deny|damag|malware" | tail -15 | cut -c1-300
