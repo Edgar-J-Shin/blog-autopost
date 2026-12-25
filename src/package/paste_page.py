@@ -11,6 +11,7 @@ from pathlib import Path
 
 from ..config import KST
 from ..convert.naver_html import convert
+from .app_data import write_app_data
 from .images import prepare_images
 
 WEEKDAYS = "월화수목금토일"
@@ -58,6 +59,8 @@ def build_package(path: Path, post: dict, issues: list[dict], cfg: dict, rules: 
     out.mkdir(parents=True)
     images = prepare_images(path, post["images"], out / "images", cfg["images"])
     body = convert(post["body_markdown"], rules)
+    text = to_text(body)
+    write_app_data(path, post, body, text, images, issues, out / "images")
     when = datetime.fromisoformat(post["schedule_at"]).astimezone(KST)
 
     blog = cfg["blog"].get("naver_id")
@@ -71,7 +74,7 @@ def build_package(path: Path, post: dict, issues: list[dict], cfg: dict, rules: 
         "IMAGES": _image_step(images),
         "BODY": body,
         "DATA": _script_json({"title": post["title"], "tags": " ".join(f"#{t}" for t in post["tags"]),
-                              "html": body, "text": to_text(body)}),
+                              "html": body, "text": text}),
     }
     page = TEMPLATE.read_text("utf-8")
     head, *rest = page.split("{{")
