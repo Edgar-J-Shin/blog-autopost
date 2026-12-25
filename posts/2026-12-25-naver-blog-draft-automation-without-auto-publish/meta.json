@@ -1,0 +1,27 @@
+{
+  "title": "네이버 블로그 글 자동화에서 발행을 뺀 이유",
+  "slug": "naver-blog-draft-automation-without-auto-publish",
+  "tags": [
+    "네이버블로그",
+    "블로그자동화",
+    "GitHubActions",
+    "ClaudeAPI",
+    "초안작성",
+    "스마트에디터",
+    "개발일지"
+  ],
+  "summary": "친구의 부탁으로 네이버 블로그 글 준비를 자동화하는 도구를 만들기 시작했습니다. 발행까지 자동화하지 않고 초안 작성까지만 맡긴 이유와 구조를 정리했습니다.",
+  "images": [],
+  "created_at": "2026-12-25T14:29:12+09:00",
+  "schedule_at": "2026-12-26T09:00:00+09:00",
+  "sources": [
+    {
+      "id": "memo:memos/2026-12-25-blog-autopost.md",
+      "type": "memo",
+      "label": "2026-12-25-blog-autopost.md",
+      "url": "https://github.com/Edgar-J-Shin/blog-autopost/blob/HEAD/memos/2026-12-25-blog-autopost.md"
+    }
+  ],
+  "status": "draft",
+  "posted_url": ""
+}
