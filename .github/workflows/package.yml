@@ -56,14 +56,15 @@ jobs:
           path: ${{ steps.package.outputs.folder }}
           retention-days: 30
 
-      - name: 상태를 approved로 바꾸기
+      - name: 상태를 approved로 바꾸고 맥 앱용 자료 저장하기
         continue-on-error: true      # 브랜치 보호로 막혀도 묶음과 알림은 그대로 나갑니다
         run: |
           python -m src.cli approve "$POST"
-          if ! git diff --quiet; then
+          git add "posts/$POST"
+          if ! git diff --cached --quiet; then
             git config user.name "blog-autopost[bot]"
             git config user.email "blog-autopost@users.noreply.github.com"
-            git commit -am "승인: $POST"
+            git commit -m "승인: $POST"
             git pull --rebase
             git push
           fi

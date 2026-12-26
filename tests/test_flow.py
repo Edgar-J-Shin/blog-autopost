@@ -62,6 +62,12 @@ def test_whole_flow(repo, memo, fake, tmp_path):
     with zipfile.ZipFile(dist / f"{out['post']}.zip") as z:
         assert set(z.namelist()) == {f"{out['post']}/paste.html", f"{out['post']}/post.md"}
 
+    # 맥 앱용 자료는 붙여넣기 페이지와 같은 내용
+    app = json.loads((post / "paste" / "post.json").read_text("utf-8"))
+    assert (app["title"], app["html"], app["text"]) == (data["title"], data["html"], data["text"])
+    assert " ".join(f"#{t}" for t in app["tags"]) == data["tags"]
+    assert app["schedule_at"].endswith("+09:00") and app["images"] == [] and app["warnings"] == []
+
     assert main(["--root", str(repo), "approve", out["post"]]) == 0
     assert json.loads((post / "meta.json").read_text("utf-8"))["status"] == "approved"
     assert main(["notify", "준비됐어요", "--url", "https://example.com"]) == 0

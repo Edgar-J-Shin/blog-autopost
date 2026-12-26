@@ -1,0 +1,32 @@
+name: 3. 맥 앱 만들기
+
+on:
+  push:
+    paths: ["mac-app/**", ".github/workflows/mac-app.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mac-app-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: macos-15-intel      # arm64 맥 서버는 자주 밀립니다. 만드는 앱은 두 종류 맥에서 모두 돕니다
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - name: 시험
+        working-directory: mac-app
+        run: swift test
+      - name: 앱 만들기
+        run: |
+          mac-app/build.sh universal
+          ditto -c -k --keepParent mac-app/build/BlogPaste.app BlogPaste.zip
+      - uses: actions/upload-artifact@v7
+        with:
+          name: BlogPaste
+          path: BlogPaste.zip
+          retention-days: 30
