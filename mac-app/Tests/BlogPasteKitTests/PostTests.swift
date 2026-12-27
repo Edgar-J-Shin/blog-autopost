@@ -18,7 +18,7 @@ final class PostTests: XCTestCase {
 
     func testScheduleIsKoreanTime() throws {
         let post = try Post(id: "x", json: Data(sampleJSON.utf8))
-        XCTAssertEqual(post.scheduleText, "12월 26일(토) 09:00")
+        XCTAssertEqual(Post.text(post.scheduleAt), "12월 26일(토) 09:00")
         XCTAssertEqual(post.tagLine, "#가 #나")
     }
 

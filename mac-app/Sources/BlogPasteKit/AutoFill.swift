@@ -45,7 +45,7 @@ public final class AutoFill: ObservableObject {
 
     /// 제목부터 예약 시각까지. 사진이 있는 글은 본문까지만 넣고 사진을 기다립니다.
     public func fillAll(_ post: Post, at date: Date) {
-        run(post) {
+        run(post, at: date) {
             try await self.fillText(post)
             if !post.photos.isEmpty { return "제목과 본문을 넣었어요. 사진을 넣은 뒤 '태그와 예약만 넣기'를 누르세요." }
             return try await self.fillPublish(post, at: date)
@@ -53,7 +53,7 @@ public final class AutoFill: ObservableObject {
     }
 
     public func fillTagsAndTime(_ post: Post, at date: Date) {
-        run(post) { try await self.fillPublish(post, at: date) }
+        run(post, at: date) { try await self.fillPublish(post, at: date) }
     }
 
     public func stop(_ reason: String = "멈췄어요. 이미 들어간 내용은 화면에 남아 있어요.") {
@@ -62,11 +62,14 @@ public final class AutoFill: ObservableObject {
         finish(.stopped(reason))
     }
 
-    private func run(_ post: Post, _ work: @escaping () async throws -> String) {
+    private func run(_ post: Post, at date: Date, _ work: @escaping () async throws -> String) {
         guard !isWorking else { return }
         let today = Self.today()
         if let last = defaults.stringArray(forKey: "autoFilled"), last.first == today, last.last != post.id {
             return state = .stopped("오늘은 이미 다른 글을 채웠어요. 자동 채우기는 하루에 글 하나만 해요.")
+        }
+        guard date > .now.addingTimeInterval(180) else {
+            return state = .stopped("예약 시각이 지났거나 너무 가까워요. 조금 더 뒤로 고친 뒤 다시 눌러 주세요.")
         }
         state = .working("화면을 읽고 있어요.")
         // 앱이 보내는 클릭은 창으로 바로 가므로, 여기에 잡히는 것은 사람의 클릭뿐입니다.

@@ -37,24 +37,27 @@ public struct Post: Identifiable, Equatable, Sendable {
         warnings = file.warnings
     }
 
-    /// 추천 시각. 지났으면 같은 시각의 다음 날입니다.
-    public func nextSlot(now: Date = .now) -> Date {
-        var slot = scheduleAt
-        while slot < now.addingTimeInterval(1800) { slot += 86400 }      // 한국은 서머타임이 없어 하루가 늘 24시간
-        return slot
+    /// 따로 고르지 않았을 때의 예약 시각. 채우고 확인할 틈이 있게 적어도 10분 뒤입니다.
+    public static func soon(now: Date = .now) -> Date { tenMinutes(now.addingTimeInterval(600)) }
+
+    /// 날짜는 두고 시나 분만 바꿉니다. 한국 시간 기준입니다.
+    static func change(_ date: Date, _ part: Calendar.Component, to value: Int) -> Date {
+        var parts = MonthGrid.calendar.dateComponents([.year, .month, .day, .hour, .minute], from: date)
+        parts.setValue(value, for: part)
+        return MonthGrid.calendar.date(from: parts) ?? date
     }
 
     /// 네이버 예약은 10분 단위라 다음 10분으로 올립니다.
-    public static func tenMinutes(_ date: Date) -> Date {
+    static func tenMinutes(_ date: Date) -> Date {
         Date(timeIntervalSinceReferenceDate: (date.timeIntervalSinceReferenceDate / 600).rounded(.up) * 600)
     }
 
     /// 예약 화면에 그대로 옮겨 적을 수 있게 늘 한국 시간으로 보여 줍니다.
-    public var scheduleText: String {
+    public static func text(_ date: Date) -> String {
         let f = DateFormatter()
         f.locale = Locale(identifier: "ko_KR")
         f.timeZone = TimeZone(identifier: "Asia/Seoul")
         f.dateFormat = "M월 d일(E) HH:mm"
-        return f.string(from: scheduleAt)
+        return f.string(from: date)
     }
 }

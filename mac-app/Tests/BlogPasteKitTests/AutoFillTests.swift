@@ -88,10 +88,16 @@ final class AutoFillTests: XCTestCase {
         XCTAssertFalse(filler.isWorking)
     }
 
-    func testNextSlotAndRounding() throws {
+    func testPublishTime() throws {
         let post = try Post(id: "a", json: Data(sampleJSON.utf8))
-        XCTAssertEqual(post.nextSlot(now: post.scheduleAt.addingTimeInterval(-7200)), post.scheduleAt)
-        XCTAssertEqual(post.nextSlot(now: post.scheduleAt.addingTimeInterval(60)), post.scheduleAt.addingTimeInterval(86400))
-        XCTAssertEqual(Post.tenMinutes(post.scheduleAt.addingTimeInterval(61)), post.scheduleAt.addingTimeInterval(600))
+        let nine = post.scheduleAt      // 12월 26일 09:00
+        XCTAssertEqual(Post.soon(now: nine), nine.addingTimeInterval(600))
+        XCTAssertEqual(Post.soon(now: nine.addingTimeInterval(61)), nine.addingTimeInterval(1200))
+        XCTAssertEqual(Post.text(Post.soon(now: Post.change(nine, .hour, to: 23).addingTimeInterval(55 * 60))), "12월 27일(일) 00:10")
+        XCTAssertEqual(Post.text(Post.change(Post.change(nine, .hour, to: 21), .minute, to: 40)), "12월 26일(토) 21:40")
+
+        let filler = AutoFill(browser: Browser(dataStore: .nonPersistent()), defaults: UserDefaults(suiteName: UUID().uuidString)!)
+        filler.fillAll(post, at: .now)
+        XCTAssertFalse(filler.isWorking)
     }
 }

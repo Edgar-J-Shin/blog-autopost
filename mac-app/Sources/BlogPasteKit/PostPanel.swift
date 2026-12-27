@@ -44,7 +44,8 @@ private struct PostSteps: View {
     @ObservedObject var filler: AutoFill
     let canFill: Bool
     @State private var copiedTag: String?
-    @State private var publishAt: Date
+    @State private var chosen: Date?
+    @State private var now = Date.now
 
     init(post: Post, store: PostStore, guide: PasteGuide, filler: AutoFill, canFill: Bool) {
         self.post = post
@@ -52,7 +53,13 @@ private struct PostSteps: View {
         self.guide = guide
         self.filler = filler
         self.canFill = canFill
-        _publishAt = State(initialValue: post.nextSlot())
+    }
+
+    /// 고르지 않으면 시간이 흐르는 대로 따라가 늘 10분쯤 뒤입니다.
+    private var publishAt: Date { chosen ?? Post.soon(now: now) }
+
+    private func part(_ part: Calendar.Component) -> Binding<Int> {
+        Binding { MonthGrid.calendar.component(part, from: publishAt) } set: { chosen = Post.change(publishAt, part, to: $0) }
     }
 
     var body: some View {
@@ -85,8 +92,8 @@ private struct PostSteps: View {
                     }
                 }
                 step(post.photos.isEmpty ? "4. 예약 발행" : "5. 예약 발행") {
-                    Text(post.scheduleText).font(.title3).bold().textSelection(.enabled)
-                    Text(post.scheduleAt < .now ? "추천 시각이 지났어요. 새 시각을 골라 주세요." : "발행에서 예약을 고르고 이 시각으로 맞추세요. 한국 시간이에요.")
+                    Text(Post.text(publishAt)).font(.title3).bold().textSelection(.enabled)
+                    Text("위에서 고른 시각이에요. 직접 넣을 때는 발행에서 예약을 고르고 이 시각으로 맞추세요. 한국 시간이에요.")
                         .font(.callout).foregroundStyle(.secondary)
                     Toggle("올렸어요", isOn: Binding { store.posted.contains(post.id) } set: { store.setPosted($0, id: post.id) })
                 }
@@ -94,26 +101,44 @@ private struct PostSteps: View {
             .padding(12)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
+        .task {
+            while !Task.isCancelled {
+                now = .now
+                try? await Task.sleep(for: .seconds(15))
+            }
+        }
     }
 
     private var autoFill: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("자동으로 채우기").font(.headline)
-            DatePicker("예약", selection: $publishAt, in: Date.now...)
-                .environment(\.timeZone, MonthGrid.calendar.timeZone)
-                .environment(\.locale, Locale(identifier: "ko_KR"))
+            Group {
+                DatePicker("예약", selection: Binding { publishAt } set: { chosen = $0 }, displayedComponents: .date)
+                    .environment(\.timeZone, MonthGrid.calendar.timeZone)
+                    .environment(\.locale, Locale(identifier: "ko_KR"))
+                HStack(spacing: 4) {
+                    Picker("시", selection: part(.hour)) { ForEach(0..<24, id: \.self) { Text(String(format: "%02d시", $0)).tag($0) } }
+                    Picker("분", selection: part(.minute)) { ForEach([0, 10, 20, 30, 40, 50], id: \.self) { Text(String(format: "%02d분", $0)).tag($0) } }
+                }
+                .labelsHidden().fixedSize()
+                if chosen == nil {
+                    Text("지금부터 10분쯤 뒤예요. 눌러서 고칠 수 있어요.").font(.callout).foregroundStyle(.secondary)
+                } else {
+                    Button("10분 뒤로 되돌리기") { chosen = nil; now = .now }.buttonStyle(.link)
+                }
+            }
+            .disabled(filler.isWorking)
             if filler.isWorking {
                 HStack {
                     ProgressView().controlSize(.small)
                     Button("멈추기") { filler.stop() }.keyboardShortcut(.cancelAction)
                 }
             } else {
-                Button("제목부터 예약까지 채우기") { guide.pause(); filler.fillAll(post, at: Post.tenMinutes(publishAt)) }.buttonStyle(.borderedProminent)
-                Button("태그와 예약만 넣기") { guide.pause(); filler.fillTagsAndTime(post, at: Post.tenMinutes(publishAt)) }
+                Button("제목부터 예약까지 채우기") { guide.pause(); filler.fillAll(post, at: chosen ?? Post.soon()) }.buttonStyle(.borderedProminent).disabled(!canFill)
+                Button("태그와 예약만 넣기") { guide.pause(); filler.fillTagsAndTime(post, at: chosen ?? Post.soon()) }.disabled(!canFill)
             }
             Text(fillText).font(.callout).textSelection(.enabled)
         }
-        .disabled(!canFill && !filler.isWorking)
         .padding(10).frame(maxWidth: .infinity, alignment: .leading)
         .background(.blue.opacity(0.1), in: .rect(cornerRadius: 6))
     }
