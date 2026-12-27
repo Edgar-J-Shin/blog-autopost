@@ -32,6 +32,26 @@ final class AutoFillTests: XCTestCase {
         XCTAssertNil(AutoFill.publishOpener(on: screen(line("저장", 820, 20), line("발햄", 920, 600))))
     }
 
+    /// 실제 발행 창의 배치. 예약 안내가 보일 때만, 예약 시각 아래의 버튼 하나만 고릅니다.
+    func testFinalButtonOnlyWhenReserved() {
+        let row = CGRect(x: 765, y: 648, width: 100, height: 20)
+        let top = line("발행", 1107, 113), choice = line("현재 예약", 777, 576, width: 120), note = line("설정한 시간으로 예약 발행됩니다.", 774, 607, width: 165)
+        let button = line("✓ 발행", 1060, 729), heading = line("발행 시간", 662, 576), body = line("발행을 직접 하기로 하면", 181, 730, width: 300)
+        XCTAssertEqual(AutoFill.finalButton(on: screen(top, heading, choice, note, body, line("공지사항으로 등록", 687, 729, width: 90), button), below: row)?.minX, 1060)
+        XCTAssertNil(AutoFill.finalButton(on: screen(top, heading, choice, body, button), below: row))      // 바로 공개될 수 있음
+        XCTAssertNil(AutoFill.finalButton(on: screen(top, heading, choice, note, body), below: row))
+        XCTAssertNil(AutoFill.finalButton(on: screen(top, choice, note, button, line("발행", 900, 780)), below: row))
+        XCTAssertNil(AutoFill.finalButton(on: screen(top, note, button), below: row))      // 발행 창이 닫혔을 수 있음
+    }
+
+    func testRecognizesTheRightPost() throws {
+        let sentence = "발행을 직접 하기로 하면 붙여넣기가 새 변수가 됩니다."
+        let post = try Post(id: "a", json: Data(sampleJSON.replacingOccurrences(of: #""text":"본문""#, with: "\"text\":\"\(sentence)\"").utf8))
+        XCTAssertEqual(post.text, sentence)
+        XCTAssertTrue(AutoFill.shows(post, on: screen(line("발행을 직접 하기로 하면 붙여넣기가 새", 180, 300, width: 400))))      // 발행 창에 가려 잘림
+        XCTAssertFalse(AutoFill.shows(post, on: screen(line("전혀 다른 여행 이야기를 적었습니다", 180, 300, width: 400))))
+    }
+
     /// 본문과 발행 창의 글이 한 줄로 읽혀도 태그 칸만 짚는지.
     func testTagInputIsNotConfusedWithBody() throws {
         let merged = line("발행을 직접 하기로 하면 #태그 입력 (최대 30개)", 100, 400, width: 800)

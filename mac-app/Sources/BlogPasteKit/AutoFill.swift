@@ -1,12 +1,13 @@
 import AppKit
 import WebKit
 
-/// 승인한 글을 글쓰기 화면에 채웁니다: 제목 → 본문 → 발행 창 → 태그 → 예약 시각. 마지막 발행 버튼은 누르지 않습니다.
+/// 승인한 글을 글쓰기 화면에 채웁니다: 제목 → 본문 → 발행 창 → 태그 → 예약 시각 → (고르면) 발행 버튼.
 ///
 /// 지키는 것
 /// - 페이지에 스크립트를 넣거나 내부 주소를 부르지 않고, 화면에 보이는 곳을 누르기만 합니다.
 /// - 한 단계마다 화면을 다시 읽어 확인하고, 예상과 다르면 더 누르지 않고 멈춥니다.
 /// - 사람이 버튼을 눌렀을 때만, 하루에 글 하나만 채웁니다.
+/// - 발행 버튼은 고른 시각으로 예약된 것이 화면에 보일 때만, 한 번만 누릅니다. 바로 공개되는 발행은 하지 않습니다.
 @MainActor
 public final class AutoFill: ObservableObject {
     public enum State: Equatable { case idle, working(String), stopped(String), done(String) }
@@ -23,6 +24,7 @@ public final class AutoFill: ObservableObject {
         static let tagInput = "태그 입력"
         static let now = "현재"
         static let reserve = "예약"
+        static let reserved = "설정한 시간으로 예약 발행됩니다"
     }
 
     @Published public private(set) var state = State.idle
@@ -44,16 +46,23 @@ public final class AutoFill: ObservableObject {
     // 시작과 멈춤 -------------------------------------------------------------
 
     /// 제목부터 예약 시각까지. 사진이 있는 글은 본문까지만 넣고 사진을 기다립니다.
-    public func fillAll(_ post: Post, at date: Date) {
+    /// publishing을 주면 마지막 발행 버튼까지 누릅니다. 누르기 바로 전에 불러 줍니다.
+    public func fillAll(_ post: Post, at date: Date, publishing: (@MainActor () -> Void)? = nil) {
         run(post, at: date) {
             try await self.fillText(post)
-            if !post.photos.isEmpty { return "제목과 본문을 넣었어요. 사진을 넣은 뒤 '태그와 예약만 넣기'를 누르세요." }
-            return try await self.fillPublish(post, at: date)
+            if !post.photos.isEmpty { return "제목과 본문을 넣었어요. 사진을 넣은 뒤 아래 버튼을 누르세요." }
+            return try await self.finishPost(post, at: date, publishing)
         }
     }
 
-    public func fillTagsAndTime(_ post: Post, at date: Date) {
-        run(post, at: date) { try await self.fillPublish(post, at: date) }
+    public func fillTagsAndTime(_ post: Post, at date: Date, publishing: (@MainActor () -> Void)? = nil) {
+        run(post, at: date) { try await self.finishPost(post, at: date, publishing) }
+    }
+
+    private func finishPost(_ post: Post, at date: Date, _ publishing: (@MainActor () -> Void)?) async throws -> String {
+        let row = try await fillPublish(post, at: date)
+        guard let publishing else { return "모두 넣었어요. 제목, 본문, 태그, 예약 시각을 확인하고 발행 버튼을 직접 누르세요." }
+        return try await publish(post, at: date, row: row, publishing)
     }
 
     public func stop(_ reason: String = "멈췄어요. 이미 들어간 내용은 화면에 남아 있어요.") {
@@ -130,20 +139,16 @@ public final class AutoFill: ObservableObject {
         // 제목이 두 줄이 되면 본문 칸이 내려가므로 다시 찾습니다.
         guard let body = try await look("본문 칸을 찾고 있어요.", { Self.emptyBody(on: $0, below: empty.y) }) else { throw Halt("본문 칸을 찾지 못해 제목까지만 넣었어요.") }
         try await act("본문을 넣고 있어요.") { try await self.hand.click(body.center); try await self.hand.paste(post.text, html: post.html) }
-        let sentences = post.text.split(separator: "\n").map(String.init).filter { $0.squeezed.count >= 8 }
-        let landed = try await look("본문을 확인하고 있어요.") { screen in
-            screen.lines.contains { line in line.text.squeezed.count >= 6 && sentences.contains { Screen.alike(line.text, $0) } } ? true : nil
-        }
-        guard landed != nil || sentences.isEmpty else { throw Halt("본문이 들어갔는지 확인하지 못해 멈췄어요. 화면을 봐 주세요.") }
+        guard try await look("본문을 확인하고 있어요.", { Self.shows(post, on: $0) ? true : nil }) != nil else { throw Halt("본문이 들어갔는지 확인하지 못해 멈췄어요. 화면을 봐 주세요.") }
     }
 
-    private func fillPublish(_ post: Post, at date: Date) async throws -> String {
-        guard date > .now.addingTimeInterval(600) else { throw Halt("예약 시각이 지났거나 너무 가까워요. 새 시각을 고른 뒤 다시 눌러 주세요.") }
+    private func fillPublish(_ post: Post, at date: Date) async throws -> CGRect {
+        guard date > .now.addingTimeInterval(120) else { throw Halt("예약 시각이 지났거나 너무 가까워요. 새 시각을 고른 뒤 다시 눌러 주세요.") }
         var tag = try await look("발행 창을 찾고 있어요.", tries: 1) { Self.tagInput(on: $0) }
         if tag == nil {
             // 발행 창 안에도 '발행' 버튼이 있습니다. 창이 닫혀 있고 맨 위 오른쪽에 하나만 보일 때만 누릅니다.
             let opener = try await look("발행 창을 찾고 있어요.", tries: 3) { Self.publishOpener(on: $0) }
-            guard let opener else { throw Halt("발행 창을 여는 버튼을 찾지 못했어요. 발행 창을 직접 연 뒤 '태그와 예약만 넣기'를 눌러 주세요.") }
+            guard let opener else { throw Halt("발행 창을 여는 버튼을 찾지 못했어요. 발행 창을 직접 연 뒤 아래 버튼을 눌러 주세요.") }
             try await act("발행 창을 열고 있어요.") { try await self.hand.click(opener.center) }
             tag = try await look("태그 칸을 찾고 있어요.", tries: 3) { Self.tagInput(on: $0) }
         }
@@ -162,11 +167,18 @@ public final class AutoFill: ObservableObject {
             }
         }
         do {
-            try await reserve(date)
+            return try await reserve(date)
         } catch let halt as Halt {
             throw Halt("태그까지 넣었어요. 예약 시각은 직접 맞춰 주세요. \(halt.message)")
         }
-        return "모두 넣었어요. 제목, 본문, 태그, 예약 시각을 확인하고 발행 버튼을 직접 누르세요."
+    }
+
+    /// 화면에 이 글의 본문이 한 줄이라도 보이는지. 짧은 줄뿐인 글은 가릴 수 없어 참으로 봅니다.
+    static func shows(_ post: Post, on screen: Screen) -> Bool {
+        let sentences = post.text.split(separator: "\n").map(String.init).filter { $0.squeezed.count >= 8 }
+        return sentences.isEmpty || screen.lines.contains { line in
+            line.text.squeezed.count >= 6 && sentences.contains { Screen.alike(line.text, $0) }
+        }
     }
 
     static func emptyBody(on screen: Screen, below y: CGFloat) -> CGRect? {
@@ -196,7 +208,7 @@ public final class AutoFill: ObservableObject {
 
     // 예약 -------------------------------------------------------------------
 
-    private func reserve(_ date: Date) async throws {
+    private func reserve(_ date: Date) async throws -> CGRect {
         let want = MonthGrid.calendar.dateComponents([.year, .month, .day, .hour, .minute], from: date)
         let choice = try await look("예약을 고르고 있어요.") { screen -> CGRect? in
             guard let now = screen.exact(Label.now).first else { return nil }
@@ -217,7 +229,7 @@ public final class AutoFill: ObservableObject {
         }
         for turn in 0...3 {
             let time = [want.hour!, want.minute!]
-            if row.day == [want.year!, want.month!, want.day!], row.time.map(\.value) == time { return }
+            if row.day == [want.year!, want.month!, want.day!], row.time.map(\.value) == time { return place }
             guard turn < 3 else { break }
             for part in 0...1 where row.time[part].value != time[part] {
                 try await act("예약 시각을 맞추고 있어요.") { try await self.hand.choose(String(format: "%02d", time[part]), at: row.time[part].box.center) }
@@ -226,6 +238,47 @@ public final class AutoFill: ObservableObject {
             row = now
         }
         throw Halt("시각이 바뀌었는지 확인하지 못했어요.")
+    }
+
+    // 발행 -------------------------------------------------------------------
+
+    /// 되돌리기 어려운 한 번. 멈출 틈을 준 뒤, 화면을 처음부터 다시 읽어 모두 맞을 때만 누르고 다시 누르지 않습니다.
+    private func publish(_ post: Post, at date: Date, row: CGRect, _ publishing: @MainActor () -> Void) async throws -> String {
+        let want = MonthGrid.calendar.dateComponents([.year, .month, .day, .hour, .minute], from: date)
+        for left in (1...5).reversed() {
+            try await act("\(left)초 뒤에 발행을 눌러요. 멈추려면 Esc를 누르세요.") { try await Task.sleep(for: .seconds(1)) }
+        }
+        let leave = "모두 넣었지만 발행은 누르지 않았어요. 확인하고 직접 눌러 주세요."
+        guard let now = try await look("예약 시각을 다시 확인하고 있어요.", near: row, { Self.schedule(on: $0) }),
+              now.day == [want.year!, want.month!, want.day!], now.time.map(\.value) == [want.hour!, want.minute!] else {
+            throw Halt("\(leave) 예약 시각이 고른 시각과 같은지 확인하지 못했어요.")
+        }
+        guard try await look("고른 글이 맞는지 확인하고 있어요.", { Self.shows(post, on: $0) ? true : nil }) != nil else {
+            throw Halt("\(leave) 화면의 글이 고른 글인지 확인하지 못했어요.")
+        }
+        guard let button = try await look("발행 버튼을 찾고 있어요.", { Self.finalButton(on: $0, below: row) }) else {
+            throw Halt("\(leave) 예약 안내나 발행 버튼이 보이지 않아요.")
+        }
+        guard date > .now.addingTimeInterval(60) else { throw Halt("\(leave) 예약 시각이 너무 가까워졌어요. 시각도 뒤로 바꿔 주세요.") }
+        try check()
+        state = .working("발행을 누르고 있어요.")
+        publishing()
+        try await hand.click(button.center)
+        for _ in 0..<40 {
+            if !browser.isWriting { return "발행을 눌렀고 글쓰기 화면이 닫혔어요. 네이버의 예약 글 목록에서 한 번 확인해 주세요." }
+            if web.window?.attachedSheet != nil { throw Halt("발행을 눌렀더니 네이버가 안내 창을 띄웠어요. 읽고 골라 주세요.") }
+            try await Task.sleep(for: .milliseconds(500))
+        }
+        throw Halt("발행을 눌렀는데 글쓰기 화면이 그대로예요. 화면의 안내를 읽고, 다시 누르기 전에 네이버의 예약 글 목록에 이 글이 있는지 봐 주세요.")
+    }
+
+    /// 예약 안내가 보일 때만, 예약 시각 아래에 하나뿐인 발행 버튼.
+    static func finalButton(on screen: Screen, below row: CGRect) -> CGRect? {
+        guard !screen.exact(Label.now).isEmpty, screen.lines.contains(where: {
+            $0.text.squeezed.count >= 8 && Screen.alike($0.text, Label.reserved) && abs($0.box.midY - row.midY) < 80 && $0.box.maxX > row.minX
+        }) else { return nil }
+        let buttons = screen.exact(Label.publish).filter { $0.minY > row.maxY && $0.minY < row.maxY + 200 && $0.midX > row.minX }
+        return buttons.count == 1 ? buttons[0] : nil
     }
 
     struct Schedule {

@@ -44,6 +44,7 @@ private struct PostSteps: View {
     @ObservedObject var filler: AutoFill
     let canFill: Bool
     @State private var copiedTag: String?
+    @AppStorage("publishToo") private var publishToo = true
     @State private var chosen: Date?
     @State private var now = Date.now
 
@@ -134,8 +135,16 @@ private struct PostSteps: View {
                     Button("멈추기") { filler.stop() }.keyboardShortcut(.cancelAction)
                 }
             } else {
-                Button("제목부터 예약까지 채우기") { guide.pause(); filler.fillAll(post, at: chosen ?? Post.soon()) }.buttonStyle(.borderedProminent).disabled(!canFill)
-                Button("태그와 예약만 넣기") { guide.pause(); filler.fillTagsAndTime(post, at: chosen ?? Post.soon()) }.disabled(!canFill)
+                Toggle("발행 버튼까지 누르기", isOn: $publishToo)
+                Group {
+                    Button(publishToo ? "제목부터 발행까지 하기" : "제목부터 예약까지 채우기") {
+                        guide.pause(); filler.fillAll(post, at: chosen ?? Post.soon(), publishing: publishing)
+                    }.buttonStyle(.borderedProminent)
+                    Button(publishToo ? "태그부터 발행까지 하기" : "태그와 예약만 넣기") {
+                        guide.pause(); filler.fillTagsAndTime(post, at: chosen ?? Post.soon(), publishing: publishing)
+                    }
+                }
+                .disabled(!canFill || alreadyPosted)
             }
             Text(fillText).font(.callout).textSelection(.enabled)
         }
@@ -143,9 +152,17 @@ private struct PostSteps: View {
         .background(.blue.opacity(0.1), in: .rect(cornerRadius: 6))
     }
 
+    /// 누르기 바로 전에 '올렸어요'를 켜서, 결과가 애매해도 같은 글을 두 번 발행하지 않게 합니다.
+    private var publishing: (@MainActor () -> Void)? {
+        guard publishToo else { return nil }
+        return { store.setPosted(true, id: post.id) }
+    }
+    private var alreadyPosted: Bool { publishToo && store.posted.contains(post.id) }
+
     private var fillText: String {
         switch filler.state {
-        case .idle: canFill ? "새 글쓰기 화면에서 누르세요. 발행 버튼은 누르지 않아요." : "로그인해서 글쓰기 화면이 열리면 쓸 수 있어요."
+        case .idle where alreadyPosted: "올렸다고 표시한 글이에요. 다시 올리려면 맨 아래 '올렸어요'를 끄세요."
+        case .idle: canFill ? (publishToo ? "새 글쓰기 화면에서 누르세요. 예약을 확인한 뒤 발행까지 눌러요." : "새 글쓰기 화면에서 누르세요. 발행 버튼은 누르지 않아요.") : "로그인해서 글쓰기 화면이 열리면 쓸 수 있어요."
         case .working(let text), .stopped(let text), .done(let text): text
         }
     }
