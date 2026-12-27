@@ -2,7 +2,7 @@ import AppKit
 
 /// 사람이 ⌘V로 붙여 넣을 때마다 클립보드를 다음 항목으로 바꿉니다: 제목 → 본문 → 태그.
 ///
-/// 클립보드만 다루고 웹 화면은 건드리지 않습니다. 커서를 옮기고 붙여 넣는 일은 사람이 합니다.
+/// 클립보드만 다루고 웹 화면은 건드리지 않습니다. 앱이 대신 채우는 일은 AutoFill이 합니다.
 @MainActor
 public final class PasteGuide: ObservableObject {
     public enum Step: CaseIterable, Sendable { case title, body, tags }
@@ -47,6 +47,14 @@ public final class PasteGuide: ObservableObject {
     /// 글쓰기 화면에 들어왔을 때. 자동이 꺼져 있으면 클립보드를 건드리지 않습니다.
     public func begin(_ post: Post) {
         if isAutomatic { copy(.title, of: post) }
+    }
+
+    /// 자동 채우기가 클립보드를 쓰는 동안 순서를 놓습니다.
+    public func pause() {
+        advance?.cancel()
+        advance = nil
+        step = nil
+        isFinished = false
     }
 
     /// 사람이 글쓰기 화면에 붙여 넣었을 때.

@@ -4,7 +4,7 @@ import WebKit
 
 /// 네이버 화면을 보여 주는 웹뷰와, 그 화면이 여는 새 창.
 ///
-/// 이 앱은 페이지에 스크립트를 넣거나 클릭·입력을 대신하지 않습니다. 로그인, 붙여넣기, 발행은 사람이 합니다.
+/// 이 앱은 페이지에 스크립트를 넣지 않습니다. 로그인과 발행은 사람이 합니다.
 @MainActor
 public final class Browser: NSObject, ObservableObject {
     public let webView: WKWebView

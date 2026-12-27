@@ -7,7 +7,7 @@ struct BlogPasteApp: App {
 
     var body: some Scene {
         Window("블로그 붙여넣기", id: "main") {
-            MainView(browser: delegate.browser, store: delegate.store, guide: delegate.guide)
+            MainView(browser: delegate.browser, store: delegate.store, guide: delegate.guide, filler: delegate.filler)
         }
         .defaultSize(width: 1360, height: 880)
         Settings { SettingsView() }
@@ -20,6 +20,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     let store = PostStore()
     let browser = Browser()
     let guide = PasteGuide()
+    private(set) lazy var filler = AutoFill(browser: browser)
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         guard browser.isWriting else { return .terminateNow }

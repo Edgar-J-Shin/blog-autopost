@@ -7,6 +7,6 @@ let package = Package(
     targets: [
         .target(name: "BlogPasteKit", swiftSettings: [.enableUpcomingFeature("BareSlashRegexLiterals")]),
         .executableTarget(name: "BlogPaste", dependencies: ["BlogPasteKit"]),
-        .testTarget(name: "BlogPasteKitTests", dependencies: ["BlogPasteKit"]),
+        .testTarget(name: "BlogPasteKitTests", dependencies: ["BlogPasteKit"], swiftSettings: [.enableUpcomingFeature("BareSlashRegexLiterals")]),
     ]
 )
