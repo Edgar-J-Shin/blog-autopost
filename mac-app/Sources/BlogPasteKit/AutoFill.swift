@@ -207,9 +207,14 @@ public final class AutoFill: ObservableObject {
     /// 그림 속 글자가 새로 보이거나, 글자 없는 사진이면 아래 글이 밀려났는지.
     static func landed(_ words: [String], before: Screen, now: Screen, at y: CGFloat) -> Bool {
         if !words.isEmpty {
-            return now.lines.contains { line in
-                line.text.hangul.count >= 3 && words.contains { Screen.alike(line.text, $0) } && !before.lines.contains { Screen.alike($0.text, line.text) }
+            // 그림 속 짧은 말("김치찌개")은 본문의 긴 문장에도 들어 있으므로, 길이가 비슷한 줄만 세어 늘었는지 봅니다.
+            func count(_ word: String, on screen: Screen) -> Int {
+                screen.lines.filter { line in
+                    let sizes = [line.text.squeezed.count, word.squeezed.count]
+                    return line.text.hangul.count >= 3 && sizes.max()! <= sizes.min()! * 2 && Screen.alike(line.text, word)
+                }.count
             }
+            return words.contains { count($0, on: now) > count($0, on: before) }
         }
         let below = before.lines.filter { $0.box.minY > y + 10 && $0.text.squeezed.count >= 6 }
         return !below.isEmpty && below.allSatisfy { old in

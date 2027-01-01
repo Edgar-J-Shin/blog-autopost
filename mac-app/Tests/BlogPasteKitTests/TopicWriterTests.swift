@@ -157,6 +157,9 @@ final class TopicWriterTests: XCTestCase {
         XCTAssertFalse(AutoFill.landed(["충전하고 보온하기"], before: before, now: before, at: 350))
         XCTAssertTrue(AutoFill.landed(["충전하고 보온하기"], before: before, now: screen(line("충전하고 보온하기", 420)), at: 350))
         XCTAssertFalse(AutoFill.landed([], before: before, now: before, at: 350))
+        let stew = line("끓이는 기본 김치찌개를 재료부터 순서대로 정리합니다", 128)      // 그림 속 말이 본문에도 있을 때
+        XCTAssertFalse(AutoFill.landed(["김치찌개"], before: screen(stew), now: screen(stew), at: 350))
+        XCTAssertTrue(AutoFill.landed(["김치찌개"], before: screen(stew), now: screen(stew, line("김치찌개", 404)), at: 350))
         XCTAssertTrue(AutoFill.landed([], before: before, now: screen(line("다음 문단의 첫 줄입니다", 700)), at: 350))
     }
 }
