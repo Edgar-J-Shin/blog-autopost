@@ -6,13 +6,15 @@ public struct MainView: View {
     @ObservedObject var store: PostStore
     @ObservedObject var guide: PasteGuide
     let filler: AutoFill
+    let writer: TopicWriter
     @AppStorage(SettingKey.blogID) private var blogID = ""
 
-    public init(browser: Browser, store: PostStore, guide: PasteGuide, filler: AutoFill) {
+    public init(browser: Browser, store: PostStore, guide: PasteGuide, filler: AutoFill, writer: TopicWriter) {
         self.browser = browser
         self.store = store
         self.guide = guide
         self.filler = filler
+        self.writer = writer
     }
 
     public var body: some View {
@@ -27,7 +29,7 @@ public struct MainView: View {
             }
             .frame(minWidth: 640, maxWidth: .infinity, maxHeight: .infinity)
             .layoutPriority(1)
-            PostPanel(store: store, guide: guide, filler: filler, canFill: browser.isWriting)
+            PostPanel(store: store, guide: guide, filler: filler, writer: writer, canFill: browser.isWriting)
                 .frame(minWidth: 280, idealWidth: 330, maxWidth: 460, maxHeight: .infinity)
         }
         .task {

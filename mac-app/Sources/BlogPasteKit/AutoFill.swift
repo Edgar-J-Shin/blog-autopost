@@ -47,10 +47,14 @@ public final class AutoFill: ObservableObject {
 
     /// 제목부터 예약 시각까지. 사진이 있는 글은 본문까지만 넣고 사진을 기다립니다.
     /// publishing을 주면 마지막 발행 버튼까지 누릅니다. 누르기 바로 전에 불러 줍니다.
-    public func fillAll(_ post: Post, at date: Date, publishing: (@MainActor () -> Void)? = nil) {
+    /// pictures에 그림 파일이 모두 있으면 본문의 표시 줄마다 그림도 넣습니다.
+    public func fillAll(_ post: Post, at date: Date, pictures: [Int: URL] = [:], publishing: (@MainActor () -> Void)? = nil) {
         run(post, at: date) {
             try await self.fillText(post)
-            if !post.photos.isEmpty { return "제목과 본문을 넣었어요. 사진을 넣은 뒤 아래 버튼을 누르세요." }
+            if !post.photos.isEmpty {
+                guard post.photos.allSatisfy({ pictures[$0.no] != nil }) else { return "제목과 본문을 넣었어요. 사진을 넣은 뒤 아래 버튼을 누르세요." }
+                try await self.fillPictures(post, pictures)
+            }
             return try await self.finishPost(post, at: date, publishing)
         }
     }
@@ -61,7 +65,10 @@ public final class AutoFill: ObservableObject {
 
     private func finishPost(_ post: Post, at date: Date, _ publishing: (@MainActor () -> Void)?) async throws -> String {
         let row = try await fillPublish(post, at: date)
-        guard let publishing else { return "모두 넣었어요. 제목, 본문, 태그, 예약 시각을 확인하고 발행 버튼을 직접 누르세요." }
+        guard let publishing else {
+            defaults.set(started, forKey: "autoFilled")
+            return "모두 넣었어요. 제목, 본문, 태그, 예약 시각을 확인하고 발행 버튼을 직접 누르세요."
+        }
         return try await publish(post, at: date, row: row, publishing)
     }
 
@@ -73,10 +80,7 @@ public final class AutoFill: ObservableObject {
 
     private func run(_ post: Post, at date: Date, _ work: @escaping () async throws -> String) {
         guard !isWorking else { return }
-        let today = Self.today()
-        if let last = defaults.stringArray(forKey: "autoFilled"), last.first == today, last.last != post.id {
-            return state = .stopped("오늘은 이미 다른 글을 채웠어요. 자동 채우기는 하루에 글 하나만 해요.")
-        }
+        if let reason = used(except: post.id) { return state = .stopped(reason) }
         guard date > .now.addingTimeInterval(180) else {
             return state = .stopped("예약 시각이 지났거나 너무 가까워요. 조금 더 뒤로 고친 뒤 다시 눌러 주세요.")
         }
@@ -102,8 +106,19 @@ public final class AutoFill: ObservableObject {
                 if !Task.isCancelled { finish(.stopped("화면을 읽지 못했어요. \(error.localizedDescription)")) }
             }
         }
-        started = [today, post.id]
+        started = [Self.today(), post.id]
     }
+
+    /// 빈 화면을 채울 수 있는 상태인지. 창이 맨 앞에 있어야 합니다.
+    public var isReady: Bool { !isWorking && browser.isWriting && web.window?.isKeyWindow == true && web.window?.attachedSheet == nil }
+    /// 오늘 몫을 이미 썼으면 그 이유.
+    public var usedToday: String? { used(except: nil) }
+
+    private func used(except id: String?) -> String? {
+        guard let last = defaults.stringArray(forKey: "autoFilled"), last.first == Self.today(), last.last != id else { return nil }
+        return "오늘은 이미 다른 글을 올렸어요. 자동으로 올리는 것은 하루에 글 하나만 해요."
+    }
+
     private var started: [String] = []
 
     static func today() -> String {
@@ -130,7 +145,6 @@ public final class AutoFill: ObservableObject {
             return title.center
         }
         guard let empty else { throw Halt("빈 제목 칸과 본문 칸을 찾지 못했어요. 새 글쓰기 화면을 열고 도움말 창은 닫아 주세요.") }
-        defaults.set(started, forKey: "autoFilled")
 
         try await act("제목을 넣고 있어요.") { try await self.hand.click(empty); try await self.hand.paste(post.title) }
         guard try await look("제목을 확인하고 있어요.", { $0.resembling(post.title).first { abs($0.box.midY - empty.y) < 80 } }) != nil else {
@@ -140,6 +154,66 @@ public final class AutoFill: ObservableObject {
         guard let body = try await look("본문 칸을 찾고 있어요.", { Self.emptyBody(on: $0, below: empty.y) }) else { throw Halt("본문 칸을 찾지 못해 제목까지만 넣었어요.") }
         try await act("본문을 넣고 있어요.") { try await self.hand.click(body.center); try await self.hand.paste(post.text, html: post.html) }
         guard try await look("본문을 확인하고 있어요.", { Self.shows(post, on: $0) ? true : nil }) != nil else { throw Halt("본문이 들어갔는지 확인하지 못해 멈췄어요. 화면을 봐 주세요.") }
+    }
+
+    // 그림 -------------------------------------------------------------------
+
+    /// 본문의 "▼ 사진 01 넣기" 줄을 지우고 그 자리에 그림을 붙여 넣습니다.
+    /// 아래쪽부터 넣으면 아직 남은 위쪽 줄의 자리가 바뀌지 않습니다.
+    private func fillPictures(_ post: Post, _ pictures: [Int: URL]) async throws {
+        try await scroll(by: 500, doing: "본문 끝으로 가고 있어요.") { _ in false }
+        for (i, photo) in post.photos.reversed().enumerated() {
+            let doing = "그림을 넣고 있어요. (\(i + 1)/\(post.photos.count))", marker = Article.marker(photo.no, photo.alt)
+            guard let file = pictures[photo.no] else { continue }
+            let words = await Screen.words(in: file)
+            guard try await scroll(by: -260, doing: doing, until: { Self.place(of: marker, on: $0) != nil }),
+                  let line = try await look(doing, { Self.place(of: marker, on: $0) }) else { throw Halt("그림을 넣을 줄을 찾지 못해 멈췄어요. 남은 그림은 직접 넣어 주세요.") }
+
+            try await act(doing) { try await self.hand.click(line.center, times: 3); try await self.hand.pressDelete() }
+            guard let before = try await look(doing, { screen -> Screen? in
+                Self.place(of: marker, on: screen).map { abs($0.midY - line.midY) < 20 } == true ? nil : screen
+            }) else { throw Halt("그림 자리의 안내 줄을 지우지 못해 멈췄어요. 남은 그림은 직접 넣어 주세요.") }
+
+            try await act(doing) { try await self.hand.paste(image: file) }
+            guard try await look(doing, tries: 20, { Self.landed(words, before: before, now: $0, at: line.midY) ? true : nil }) != nil else {
+                throw Halt("그림이 들어갔는지 확인하지 못해 멈췄어요. 화면을 봐 주세요.")
+            }
+        }
+    }
+
+    /// 끝에 닿거나 until이 참이 될 때까지 굴립니다. until이 참이 됐는지를 돌려줍니다.
+    @discardableResult
+    private func scroll(by distance: CGFloat, doing: String, until found: @escaping (Screen) -> Bool) async throws -> Bool {
+        var last: [String] = []
+        for _ in 0..<60 {
+            guard let screen = try await look(doing, tries: 1, { $0 }) else { return false }
+            if found(screen) { return true }
+            let lines = screen.lines.map { "\($0.text)\(Int($0.box.midY))" }
+            if lines == last { return false }
+            last = lines
+            try await act(doing) { try await self.hand.scroll(by: distance, at: CGPoint(x: screen.size.width * 0.35, y: screen.size.height * 0.6)) }
+        }
+        return false
+    }
+
+    /// 그림 안내 줄의 자리. 위의 도구 막대와 아래 끝에 걸치지 않을 때만.
+    static func place(of marker: String, on screen: Screen) -> CGRect? {
+        screen.lines.filter { line in
+            line.box.midY > 170 && line.box.midY < screen.size.height - 60 && line.text.squeezed.count >= 8 && Screen.alike(line.text, marker)
+        }.max { $0.box.midY < $1.box.midY }?.box
+    }
+
+    /// 그림 속 글자가 새로 보이거나, 글자 없는 사진이면 아래 글이 밀려났는지.
+    static func landed(_ words: [String], before: Screen, now: Screen, at y: CGFloat) -> Bool {
+        if !words.isEmpty {
+            return now.lines.contains { line in
+                line.text.hangul.count >= 3 && words.contains { Screen.alike(line.text, $0) } && !before.lines.contains { Screen.alike($0.text, line.text) }
+            }
+        }
+        let below = before.lines.filter { $0.box.minY > y + 10 && $0.text.squeezed.count >= 6 }
+        return !below.isEmpty && below.allSatisfy { old in
+            !now.lines.contains { Screen.alike($0.text, old.text) && abs($0.box.midY - old.box.midY) < 60 }
+        }
     }
 
     private func fillPublish(_ post: Post, at date: Date) async throws -> CGRect {
@@ -262,6 +336,7 @@ public final class AutoFill: ObservableObject {
         guard date > .now.addingTimeInterval(60) else { throw Halt("\(leave) 예약 시각이 너무 가까워졌어요. 시각도 뒤로 바꿔 주세요.") }
         try check()
         state = .working("발행을 누르고 있어요.")
+        defaults.set(started, forKey: "autoFilled")
         publishing()
         try await hand.click(button.center)
         for _ in 0..<40 {

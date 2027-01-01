@@ -10,4 +10,13 @@ public enum Clipboard {
         pasteboard.clearContents()
         return pasteboard.writeObjects([item])
     }
+
+    @discardableResult
+    public static func copy(image file: URL, to pasteboard: NSPasteboard = .general) -> Bool {
+        guard let image = NSBitmapImageRep(data: (try? Data(contentsOf: file)) ?? Data()), let png = image.representation(using: .png, properties: [:]) else { return false }
+        let item = NSPasteboardItem()
+        item.setData(png, forType: .png)
+        pasteboard.clearContents()
+        return pasteboard.writeObjects([item])
+    }
 }

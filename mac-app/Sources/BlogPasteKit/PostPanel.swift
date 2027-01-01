@@ -4,10 +4,13 @@ struct PostPanel: View {
     @ObservedObject var store: PostStore
     @ObservedObject var guide: PasteGuide
     let filler: AutoFill
+    let writer: TopicWriter
     let canFill: Bool
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
+            TopicBox(writer: writer).padding(12)
+            Divider()
             HStack {
                 Picker("글", selection: $store.selectedID) {
                     ForEach(store.posts) { post in
@@ -29,7 +32,7 @@ struct PostPanel: View {
             if let post = store.selected {
                 PostSteps(post: post, store: store, guide: guide, filler: filler, canFill: canFill).id(post.id)
             } else {
-                Text(store.isLoading ? "글을 불러오는 중이에요." : store.error == nil ? "승인한 글이 아직 없어요. 초안 PR을 머지하면 몇 분 뒤 여기에 나와요." : "")
+                Text(store.isLoading ? "글을 불러오는 중이에요." : store.error == nil ? "글이 아직 없어요. 위에 주제를 적거나, 초안 PR을 머지하면 여기에 나와요." : "")
                     .foregroundStyle(.secondary).padding(12)
                 Spacer()
             }
@@ -138,7 +141,7 @@ private struct PostSteps: View {
                 Toggle("발행 버튼까지 누르기", isOn: $publishToo)
                 Group {
                     Button(publishToo ? "제목부터 발행까지 하기" : "제목부터 예약까지 채우기") {
-                        guide.pause(); filler.fillAll(post, at: chosen ?? Post.soon(), publishing: publishing)
+                        guide.pause(); filler.fillAll(post, at: chosen ?? Post.soon(), pictures: store.photoFiles, publishing: publishing)
                     }.buttonStyle(.borderedProminent)
                     Button(publishToo ? "태그부터 발행까지 하기" : "태그와 예약만 넣기") {
                         guide.pause(); filler.fillTagsAndTime(post, at: chosen ?? Post.soon(), publishing: publishing)

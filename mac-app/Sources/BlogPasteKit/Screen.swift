@@ -1,4 +1,4 @@
-import CoreGraphics
+import AppKit
 import Foundation
 import Vision
 import WebKit
@@ -76,6 +76,15 @@ struct Screen: Sendable {
             let top = try recognize(picture, part: CGRect(x: size.width / 2, y: 0, width: size.width / 2, height: min(110, size.height)), of: size)
             screen.lines += top.filter { new in !screen.lines.contains { $0.box.insetBy(dx: -4, dy: -4).contains(new.box.center) } }
             return screen
+        }.value
+    }
+
+    /// 그림 파일 안의 글자. 글쓰기 화면에 들어갔는지 알아볼 때 씁니다.
+    static func words(in file: URL) async -> [String] {
+        await Task.detached {
+            guard let data = try? Data(contentsOf: file), let picture = NSBitmapImageRep(data: data)?.cgImage,
+                  let lines = try? recognize(picture, at: CGRect(x: 0, y: 0, width: 1, height: 1)) else { return [] }
+            return lines.map(\.text).filter { $0.hangul.count >= 3 }
         }.value
     }
 
