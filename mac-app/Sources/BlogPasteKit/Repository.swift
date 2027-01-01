@@ -69,6 +69,7 @@ public struct Repository: Sendable {
     private func get(_ url: URL, accept: String = "application/json") async throws -> Data {
         var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 20)
         request.setValue(accept, forHTTPHeaderField: "Accept")
+        if url.host() == "api.github.com", let t = ProcessInfo.processInfo.environment["GH_TOKEN"] { request.setValue("Bearer \(t)", forHTTPHeaderField: "Authorization") }
         let (data, response) = try await session.data(for: request)
         guard let http = response as? HTTPURLResponse else { throw URLError(.badServerResponse) }
         switch http.statusCode {

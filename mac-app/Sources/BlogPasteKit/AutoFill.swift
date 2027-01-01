@@ -121,6 +121,8 @@ public final class AutoFill: ObservableObject {
 
     private var started: [String] = []
 
+    public static var misses: [String] = []
+
     static func today() -> String {
         let day = MonthGrid.calendar.dateComponents([.year, .month, .day], from: .now)
         return "\(day.year!)-\(day.month!)-\(day.day!)"
@@ -429,6 +431,7 @@ public final class AutoFill: ObservableObject {
             let screen = try await Screen.read(web, near: near)
             try check()
             if let found = try find(screen) { return found }
+            Self.misses.append("MISS \(doing): " + screen.lines.map { "\($0.text)@\(Int($0.box.midX)),\(Int($0.box.midY))" }.joined(separator: " ; "))
         }
         return nil
     }

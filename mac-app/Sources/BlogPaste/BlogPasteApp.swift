@@ -23,6 +23,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private(set) lazy var filler = AutoFill(browser: browser)
     private(set) lazy var writer = TopicWriter(store: store, filler: filler)
 
+    func applicationDidFinishLaunching(_ n: Notification) {
+        if ProcessInfo.processInfo.arguments.contains("--fixture") { Task { try? await Task.sleep(for: .seconds(4)); await probe() } }
+    }
+
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         guard browser.isWriting else { return .terminateNow }
         let alert = NSAlert()

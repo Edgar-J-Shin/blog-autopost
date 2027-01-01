@@ -1,0 +1,20 @@
+name: smoke
+on: {push: {branches: [mac-app-smoke]}}
+permissions: {contents: read}
+jobs:
+  smoke:
+    strategy: {fail-fast: false, matrix: {os: [macos-15-intel, macos-26-intel]}}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v7
+      - run: mac-app/build.sh
+      - env: {GH_TOKEN: '${{ github.token }}'}
+        run: |
+          set +e
+          shot() { screencapture -x $1.png; sips -s format jpeg -s formatOptions 60 -Z 1400 $1.png --out $1.jpg >/dev/null; echo IMG_$1; base64 -i $1.jpg; echo END_$1; }
+          cp mac-app/editor.html mac-app/draft.json mac-app/pic*.svg /tmp/; cp mac-app/kimchi-jjigae.zip ~/Downloads/; (P=~/Library/Application\ Support/BlogPaste/posts; mkdir -p "$P" && cd ~/Downloads && { ditto -xk kimchi-jjigae.zip "$P" || ditto 2027-01-01-121500-topic "$P/2027-01-01-121500-topic"; }; ls -R "$P")
+          open --env GH_TOKEN="$GH_TOKEN" mac-app/build/BlogPaste.app --args --fixture
+          for i in $(seq 600); do sleep 1; grep -q SHOT1 /tmp/probe.txt && [ -z "$a" ] && { a=1; shot P1; }; grep -q SHOT2 /tmp/probe.txt && [ -z "$b" ] && { b=1; shot P2; }; grep -q -e '^END' -e '^no post' /tmp/probe.txt && break; done
+          echo PROBE; cat /tmp/probe.txt; echo END
+          ls ~/Library/Logs/DiagnosticReports | grep -i blogp; shot P3

@@ -1,0 +1,36 @@
+<!DOCTYPE html><html lang=ko><meta charset=utf-8><style>
+body{margin:0;font:15px -apple-system,sans-serif;color:#222}header{position:fixed;top:0;left:0;right:0;height:52px;background:#fff;border-bottom:1px solid #ddd;z-index:5}
+header b{position:absolute;left:20px;top:16px;color:#03c75a}header button{position:absolute;top:10px;height:32px;border-radius:4px;border:1px solid #ddd;background:#fff}
+#save{right:100px;width:80px}#open{right:20px;width:64px;background:#03c75a;color:#fff;border:0;font-weight:700}
+#bar{position:fixed;top:53px;left:0;right:0;height:44px;background:#fafafa;border-bottom:1px solid #eee;line-height:44px;padding-left:20px;z-index:4;color:#555}
+main{width:600px;margin:150px auto 200px}[contenteditable]{outline:none}[contenteditable]:empty:before{content:attr(data-ph);color:#aaa}
+#t{font-size:32px;min-height:44px;border-bottom:1px solid #eee;padding-bottom:14px}#b{min-height:300px;margin-top:24px}
+#layer{display:none;position:fixed;top:52px;right:10px;width:560px;background:#fff;border:1px solid #ccc;padding:14px 40px 24px;z-index:6;box-sizing:border-box;font-size:12px}
+#layer .r{margin:18px 0;padding-left:90px;position:relative}#layer .r>b{position:absolute;left:0;font-weight:400}#note{color:#03c75a;margin:8px 0;font-size:12px}#tags{border:1px solid #ccc;padding:8px;min-height:50px}#tags span{background:#eee;margin-right:6px;padding:3px;line-height:26px;font-size:13px}#ti{border:0;outline:0;width:220px;font-size:14px}#res{display:none;margin-top:10px}
+#d{width:128px;height:40px;box-sizing:border-box;text-align:center;font-size:18px;border:1px solid #ccc}select{font-size:18px;width:56px;height:40px;border:1px solid #ccc;appearance:none;-webkit-appearance:none;background:#fff;text-align:center;text-align-last:center;border-radius:0}#cal{display:none;position:absolute;background:#fff;border:1px solid #999;padding:8px;z-index:9;bottom:140px;left:130px}
+#cal td{width:30px;height:26px;text-align:center;font-size:13px}#cal .h{position:relative;text-align:center;font-weight:700}#cal .h button{position:absolute;top:-2px}#final{position:absolute;right:40px;bottom:24px;width:110px;height:40px;background:#fff;color:#03b050;border:1px solid #ccc;font-weight:700;font-size:15px}
+</style><header><b>blog</b><button id=save>저장</button><button id=open>발행</button></header><div id=bar>사진&nbsp;&nbsp; SNS 사진&nbsp;&nbsp; 스티커&nbsp;&nbsp; 인용구&nbsp;&nbsp; 구분선&nbsp;&nbsp; 장소&nbsp;&nbsp; 링크&nbsp;&nbsp; 표</div>
+<main><div id=t contenteditable data-ph="제목"></div><div id=b contenteditable data-ph="글감과 함께 나의 일상을 기록해보세요!"></div></main>
+<div id=layer><div class=r><b>카테고리</b>게시판</div><div class=r><b>주제</b>IT·컴퓨터 〉</div><div class=r><b>공개 설정</b><label><input type=radio name=o checked> 전체공개</label> &nbsp; <label><input type=radio name=o> 이웃공개</label> &nbsp; <label><input type=radio name=o> 비공개</label></div>
+<div class=r><b>발행 설정</b><label><input type=checkbox checked> 댓글허용</label> &nbsp; <label><input type=checkbox checked> 공감허용</label> &nbsp; <label><input type=checkbox checked> 검색허용</label></div>
+<div class=r><b>태그 편집</b><div id=tags><input id=ti placeholder="#태그 입력 (최대 30개)"></div></div>
+<div class=r><b>발행 시간</b><label><input type=radio name=w checked id=w1> 현재</label> &nbsp; &nbsp; &nbsp; <label><input type=radio name=w id=w2> 예약</label>
+<div id=res><div id=note></div><input id=d readonly> <select id=h></select> : <select id=m></select></div></div><div style="padding:14px 0"><label><input type=checkbox> 공지사항으로 등록</label></div><div id=cal></div><button id=final>✓ 발행</button></div>
+<script>
+const START=__S__;
+const $=i=>document.getElementById(i),p=n=>String(n).padStart(2,'0');window.LOG=[];
+document.addEventListener('click',e=>LOG.push((e.isTrusted?'':'FAKE ')+'click '+(e.target.id||e.target.tagName)),true);document.addEventListener('paste',e=>LOG.push('paste '+(e.target.closest('[id]')||{}).id),true);
+$('open').onclick=()=>{$('layer').style.display=$('layer').style.display=='block'?'none':'block'};$('final').onclick=()=>{LOG.push('!!! FINAL PUBLISH');if(!START[4])history.pushState(0,'','/PostList')};$('note').textContent=START[3]?'':'설정한 시간으로 예약 발행됩니다.';
+$('ti').onkeydown=e=>{if(e.key=='Enter'&&!e.isComposing&&$('ti').value){const s=document.createElement('span');s.textContent='#'+$('ti').value;$('tags').insertBefore(s,$('ti'));$('ti').value='';$('ti').placeholder=''}};
+for(let i=0;i<24;i++)$('h').add(new Option(p(i)));for(let i=0;i<60;i+=10)$('m').add(new Option(p(i)));
+let D=new Date(START[0],START[1]-1,START[2]),V=new Date(D);$('h').value='22';$('m').value='40';
+const show=()=>$('d').value=`${D.getFullYear()}. ${D.getMonth()+1}. ${D.getDate()}`;show();
+$('w2').onchange=()=>$('res').style.display='block';$('w1').onchange=()=>$('res').style.display='none';
+$('d').onclick=()=>{V=new Date(D.getFullYear(),D.getMonth(),1);cal()};
+function cal(){const c=$('cal');c.style.display='block';let y=V.getFullYear(),m=V.getMonth(),n=new Date(y,m+1,0).getDate(),k=V.getDay();let s=`<div class=h><button id=pv style="left:0">‹</button>${y}년 ${m+1}월<button id=nx style="right:0">›</button></div><table><tr>${[...'일월화수목금토'].map(x=>`<td>${x}`).join('')}<tr>`+'<td>'.repeat(k);
+for(let i=1;i<=n;i++){s+=`<td data-n=${i}>${i}`;if((i+k)%7==0)s+='<tr>'}c.innerHTML=s+'</table>';$('nx').onclick=()=>{V=new Date(y,m+1,1);cal()};$('pv').onclick=()=>{V=new Date(y,m-1,1);cal()};c.querySelectorAll('[data-n]').forEach(t=>t.onclick=()=>{D=new Date(y,m,+t.dataset.n);show();c.style.display='none'})}
+$('b').addEventListener('paste',e=>{const f=[...e.clipboardData.files].find(x=>x.type.startsWith('image/'));if(!f)return;e.preventDefault();LOG.push('image '+f.type);
+let n=getSelection().anchorNode;while(n&&n.parentNode!=$('b'))n=n.parentNode;const u=URL.createObjectURL(f);setTimeout(()=>{const d=document.createElement('figure');d.contentEditable=false;d.style.margin='10px 0';d.innerHTML=`<img src="${u}" style="width:600px;display:block">`;n?n.after(d):$('b').append(d);LOG.push('uploaded')},1200)});
+const near=f=>{let p=f.previousElementSibling;while(p&&!p.innerText.trim())p=p.previousElementSibling;return p?p.innerText.trim().slice(0,20):''};
+window.SUM=()=>JSON.stringify({title:$('t').innerText,pics:[...$('b').querySelectorAll('figure')].map(near),left:($('b').innerText.match(/사진 \d\d 넣기/g)||[]).length,lines:$('b').innerText.split('\n').filter(x=>x.trim()).length,body:$('b').innerText.length,big:$('b').querySelectorAll('span[style*="24px"]').length,tags:$('tags').innerText,date:$('d').value,time:$('h').value+':'+$('m').value,reserve:$('w2').checked,log:LOG})
+</script>
