@@ -198,8 +198,9 @@ public final class AutoFill: ObservableObject {
 
     /// 그림 안내 줄의 자리. 위의 도구 막대와 아래 끝에 걸치지 않을 때만.
     static func place(of marker: String, on screen: Screen) -> CGRect? {
+        // 그림 설명과 비슷한 소제목을 잘못 지우지 않게, 안내 말이 함께 보이는 줄만 고릅니다.
         screen.lines.filter { line in
-            line.box.midY > 170 && line.box.midY < screen.size.height - 60 && line.text.squeezed.count >= 8 && Screen.alike(line.text, marker)
+            ["넣기", "넣은뒤", "지우기"].contains(where: line.text.hangul.contains) && line.box.midY > 170 && line.box.midY < screen.size.height - 60 && line.text.squeezed.count >= 8 && Screen.alike(line.text, marker)
         }.max { $0.box.midY < $1.box.midY }?.box
     }
 

@@ -152,6 +152,7 @@ final class TopicWriterTests: XCTestCase {
         let marker = Article.marker(2, "관리 순서")
         XCTAssertEqual(AutoFill.place(of: marker, on: screen(line("▼ 사진 01 넣기: 앞 그림 (넣은 뒤 이 줄은 지우기)", 300), line("V 사진 02 넣기: 관리 순서 (넣은 뒤 이 줄은 지우기)", 500)))?.minY, 500)
         XCTAssertNil(AutoFill.place(of: marker, on: screen(line("추운 날에는 배터리가 빨리 줄어듭니다", 300), line(marker, 120))))      // 본문, 도구 막대에 가린 줄
+        XCTAssertEqual(AutoFill.place(of: marker, on: screen(line(marker, 300), line("겨울철 배터리 관리 순서", 500), line("관리 순서", 560)))?.minY, 300)      // 그림 설명과 비슷한 소제목
         let before = screen(line("배터리 관리 순서를 알아봅니다", 300), line("다음 문단의 첫 줄입니다", 400))
         XCTAssertFalse(AutoFill.landed(["충전하고 보온하기"], before: before, now: before, at: 350))
         XCTAssertTrue(AutoFill.landed(["충전하고 보온하기"], before: before, now: screen(line("충전하고 보온하기", 420)), at: 350))
